@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Finance Income Tracker</title>
+ 
+  <link rel="icon" type="image/x-icon" href="favicon.jpg">
+
+  <link rel="stylesheet" href="BusinessesExpence.css">
+  <script src="BusinessesExpence.js"> </script>
+
+  
+</head>
+
+<body>
+<div class="container">
+  <div class="header">
+    <div class="title">💰 Business Income </div>
+    <button id="themeToggle">🌙 Dark mode</button>
+  </div>
+
+  <div class="total-box">
+    <div class="goal-control-row">
+      <div class="goal-badge">🎯 MONTHLY GOAL</div>
+      <div class="goal-display" id="currentGoalDisplay">Not set</div>
+      <div class="goal-actions">
+        <button id="editGoalBtn" class="edit-goal-btn">✏️ Edit Goal</button>
+        <button id="toggleProgressBtn" class="toggle-progress-btn">📊 Toggle Progress</button>
+      </div>
+    </div>
+    <h3 id="totalDisplay">Total: Rs 0</h3>
+    <div id="progressContainer" class="progress-container" style="display: none;">
+      <div id="progressBar" class="progress-bar">0%</div>
+    </div>
+    <div id="budgetInfo" class="info-text"></div>
+    <div style="display: flex; gap: 1rem; margin-top: 0.7rem; flex-wrap: wrap;">
+      <span>💰 Income: <strong id="incomeTotalSpan">Rs 0</strong></span>
+      <span>📉 Expense: <strong id="expenseTotalSpan">Rs 0</strong></span>
+    </div>
+  </div>
+
+  <!-- Dual inputs with categories -->
+  <div class="dual-inputs">
+    <div class="income-card">
+      <h4>✨ Add Income</h4>
+      <select id="incomeCategory"></select>
+      <input type="text" id="descIncome" placeholder="Description (e.g., Company bonus)" autocomplete="off">
+      <input type="number" id="amountIncome" placeholder="Amount (positive)" min="0" step="1">
+      <button class="add-btn" id="addIncomeBtn">+ Add Income</button>
+    </div>
+    <div class="expense-card-add">
+      <h4>🔥 Add Expense</h4>
+      <select id="expenseCategory"></select>
+      <input type="text" id="descExpense" placeholder="Description (e.g., Groceries)" autocomplete="off">
+      <input type="number" id="amountExpense" placeholder="Amount (positive)" min="0" step="1">
+      <button class="add-btn" id="addExpenseBtn">− Add Expense</button>
+    </div>
+  </div>
+
+  <!-- Custom Category Manager -->
+  <div class="cat-manager">
+    <div class="cat-grid">
+      <div class="cat-col">
+        <h5>💹 Income Categories</h5>
+        <div id="incomeCatList" class="cat-list"></div>
+        <div class="cat-add">
+          <input type="text" id="newIncomeCat" placeholder="New category">
+          <button id="addIncomeCatBtn">+ Add</button>
+        </div>
+        <button id="resetIncomeCatBtn" class="reset-cat-btn">⟳ Reset Defaults</button>
+      </div>
+      <div class="cat-col">
+        <h5>📉 Expense Categories</h5>
+        <div id="expenseCatList" class="cat-list"></div>
+        <div class="cat-add">
+          <input type="text" id="newExpenseCat" placeholder="New category">
+          <button id="addExpenseCatBtn">+ Add</button>
+        </div>
+        <button id="resetExpenseCatBtn" class="reset-cat-btn">⟳ Reset Defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="filter-section">
+    <button id="filterAllBtn">📋 All</button>
+    <button id="filterIncomeBtn">💹 Income</button>
+    <button id="filterExpenseBtn">💸 Expense</button>
+    <button id="clearAllBtn" class="danger-btn">🗑️ Clear all</button>
+    <button id="exportBtn" class="export-btn">📤 Export2TG</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+
+</body>
+</html>

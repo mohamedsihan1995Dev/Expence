@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Register | Create Account</title>
+    <link rel="stylesheet" href="registration.css">
+    <link rel="icon" type="image/x-icon" href="favicon.jpg">
+
+  
+</head>
+<body>
+
+<div class="login-box">
+  <h2>✧ Register ✧</h2>
+
+  <div class="input-group">
+    <input type="email" id="email" autocomplete="email" placeholder=" ">
+    <label>Email Address</label>
+  </div>
+
+  <div class="input-group">
+    <input type="tel" id="whatsapp" placeholder=" " autocomplete="tel">
+    <label>WhatsApp Number</label>
+  </div>
+
+  <button type="button" id="sendOtpBtn" onclick="generateOTP()">📨 Send OTP</button>
+
+  <div class="input-group">
+    <input type="text" id="otp" placeholder=" " autocomplete="off" maxlength="6">
+    <label>Enter 6-digit OTP</label>
+  </div>
+
+  <div class="input-group">
+    <input type="password" id="password" placeholder=" " autocomplete="new-password">
+    <label>Password</label>
+  </div>
+
+  <button type="button" id="createAccountBtn" onclick="createaccountfunction()">✨ Create an account ✨</button>
+
+  <div class="loginformdesign">
+    <a href="index.html" target="_parent">🔑 Already have an account? Sign in</a>
+  </div>
+  <div id="formMessage"></div>
+  <hr />
+  <p style="font-size: 11px; text-align: center; margin-top: 8px; color: #5e6879;">🔐 OTP will be shown via alert (demo)</p>
+</div>
+
+<script>
+  // ---------- GLOBAL VARIABLE ----------
+  let storedOTP = null;        // holds the generated OTP for verification
+
+  // Helper function to show messages (error or success)
+  function showMessage(msg, isError = true) {
+    const msgDiv = document.getElementById('formMessage');
+    if (!msgDiv) return;
+    msgDiv.textContent = msg;
+    if (isError) {
+      msgDiv.classList.remove('success-message');
+      msgDiv.style.background = "#fef2f2";
+      msgDiv.style.color = "#b91c1c";
+    } else {
+      msgDiv.classList.add('success-message');
+      msgDiv.style.background = "#e6f7ec";
+      msgDiv.style.color = "#166534";
+    }
+    // auto clear after 4 seconds for better UX
+    setTimeout(() => {
+      if (document.getElementById('formMessage')?.textContent === msg) {
+        document.getElementById('formMessage').textContent = '';
+        msgDiv.classList.remove('success-message');
+      }
+    }, 4000);
+  }
+
+  // Clear any previous message helper
+  function clearMessage() {
+    const msgDiv = document.getElementById('formMessage');
+    if (msgDiv) msgDiv.textContent = '';
+  }
+
+  // Validate email format (standard regex)
+  function isValidEmail(email) {
+    const emailRegex = /^[^\s@]+@([^\s@.,]+\.)+[^\s@.,]{2,}$/;
+    return emailRegex.test(email);
+  }
+
+  // Validate WhatsApp number (digits only, length between 8 and 15 - typical mobile)
+  function isValidWhatsapp(whatsapp) {
+    const digitsOnly = whatsapp.replace(/\s/g, '');
+    if (digitsOnly.length === 0) return false;
+    const phoneRegex = /^[0-9]{8,15}$/;
+    return phoneRegex.test(digitsOnly);
+  }
+
+  // Check if email already exists in localStorage (users array)
+  function isEmailAlreadyRegistered(email) {
+    const users = JSON.parse(localStorage.getItem("registerUsers")) || [];
+    return users.some(user => user.email.toLowerCase() === email.toLowerCase());
+  }
+
+  // ---------- GENERATE OTP FUNCTION ----------
+  window.generateOTP = function() {
+    clearMessage();
+    
+    // Get fields
+    const emailInput = document.getElementById('email');
+    const whatsappInput = document.getElementById('whatsapp');
+    
+    const email = emailInput.value.trim();
+    const whatsapp = whatsappInput.value.trim();
+    
+    // Basic validation before sending OTP (UX friendly)
+    if (email === "") {
+      showMessage("❌ Please enter your email address before requesting OTP.");
+      emailInput.focus();
+      return;
+    }
+    if (!isValidEmail(email)) {
+      showMessage("📧 Invalid email format. Use something like name@example.com");
+      emailInput.focus();
+      return;
+    }
+    if (whatsapp === "") {
+      showMessage("📞 WhatsApp number is required to send OTP verification.");
+      whatsappInput.focus();
+      return;
+    }
+    if (!isValidWhatsapp(whatsapp)) {
+      showMessage("📱 Invalid WhatsApp number! Use 8-15 digits (only numbers).");
+      whatsappInput.focus();
+      return;
+    }
+    
+    // Duplicate check (optional but good: prevent OTP if email already used)
+    if (isEmailAlreadyRegistered(email)) {
+      showMessage("⚠️ This email is already registered. Please use a different email or login.");
+      return;
+    }
+    
+    // Generate random 6-digit OTP
+    const otpCode = Math.floor(100000 + Math.random() * 900000);
+    storedOTP = otpCode.toString();
+    
+    // Show OTP via alert (as per classic demo) + also show in message area
+    alert(`🔐 Your verification OTP is: ${storedOTP}\n\nUse this OTP to complete registration.`);
+    showMessage(`✅ OTP sent successfully! (Demo OTP: ${storedOTP}) Check alert or note it down.`, false);
+    
+    // Focus on OTP field to enter code
+    const otpField = document.getElementById('otp');
+    if (otpField) otpField.focus();
+    
+    // Optional: clear previous OTP field value if any
+    otpField.value = '';
+  };
+
+  // ---------- CREATE ACCOUNT FUNCTION (with full validation + OTP verify) ----------
+  window.createaccountfunction = function() {
+    clearMessage();
+    
+    // Get all form values
+    const emailInput = document.getElementById('email');
+    const whatsappInput = document.getElementById('whatsapp');
+    const otpInput = document.getElementById('otp');
+    const passwordInput = document.getElementById('password');
+    
+    let email = emailInput.value.trim();
+    let whatsappRaw = whatsappInput.value.trim();
+    let enteredOtp = otpInput.value.trim();
+    let password = passwordInput.value.trim();
+    
+    // ========== 1. FIELD VALIDATION (all required) ==========
+    if (!email) {
+      showMessage("📧 Email field cannot be empty.");
+      emailInput.focus();
+      return;
+    }
+    if (!whatsappRaw) {
+      showMessage("📞 WhatsApp number is mandatory.");
+      whatsappInput.focus();
+      return;
+    }
+    if (!enteredOtp) {
+      showMessage("🔢 Please enter the OTP code sent to your number/email.");
+      otpInput.focus();
+      return;
+    }
+    if (!password) {
+      showMessage("🔒 Password cannot be blank. Create a strong password.");
+      passwordInput.focus();
+      return;
+    }
+    
+    // ========== 2. FORMAT VALIDATION ==========
+    if (!isValidEmail(email)) {
+      showMessage("❌ Invalid email address. Example: user@domain.com");
+      emailInput.focus();
+      return;
+    }
+    
+    // validate whatsapp digits only (strip spaces if any)
+    const whatsappDigits = whatsappRaw.replace(/\s/g, '');
+    if (!isValidWhatsapp(whatsappDigits)) {
+      showMessage("📱 WhatsApp number must contain only digits (8-15 numbers). No letters or special chars.");
+      whatsappInput.focus();
+      return;
+    }
+    
+    if (password.length < 6) {
+      showMessage("🔐 Password must be at least 6 characters long.");
+      passwordInput.focus();
+      return;
+    }
+    
+    // ========== 3. OTP VERIFICATION (MUST match sent OTP) ==========
+    if (storedOTP === null) {
+      showMessage("⚠️ Please request OTP first using 'Send OTP' button before creating account.");
+      return;
+    }
+    
+    if (enteredOtp !== storedOTP) {
+      showMessage(`❌ OTP verification failed! Entered OTP (${enteredOtp}) does not match the sent code. Please request a new OTP.`);
+      // clear OTP field and optionally reset storedOTP? user can request again
+      otpInput.value = "";
+      otpInput.focus();
+      return;
+    }
+    
+    // ========== 4. CHECK DUPLICATE EMAIL (again to be safe) ==========
+    if (isEmailAlreadyRegistered(email)) {
+      showMessage("🚫 This email address is already registered. Try logging in instead.");
+      emailInput.focus();
+      return;
+    }
+    
+    // ========== 5. SAVE TO LOCALSTORAGE ==========
+    // Get existing users array (or create new)
+    let usersArray = JSON.parse(localStorage.getItem("registerUsers")) || [];
+    
+    // Prepare new user object (never store plain OTP, just email, whatsapp, password)
+    const newUser = {
+      email: email,
+      whatsappNumber: whatsappDigits,     // store digits only format
+      password: password,
+      createdAt: new Date().toISOString()
+    };
+    
+    usersArray.push(newUser);
+    localStorage.setItem("registerUsers", JSON.stringify(usersArray));
+    
+    // Also optional: for successful login flow, clear stored OTP
+    storedOTP = null;
+    
+    // Success message + redirect to login page after short delay
+    showMessage(`🎉 Account created successfully for ${email}! Redirecting to login page...`, false);
+    
+    // Clear sensitive fields but not needed, we redirect
+    setTimeout(() => {
+      
+      window.location.href = "index.html";
+    }, 1500);
+  };
+  
+  // Optional: add real-time UX: clear message when typing in fields
+  function attachClearMessageOnInput() {
+    const fields = ['email', 'whatsapp', 'otp', 'password'];
+    fields.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', () => {
+          const msgDiv = document.getElementById('formMessage');
+          if (msgDiv && msgDiv.textContent && !msgDiv.textContent.includes("successfully")) {
+            msgDiv.textContent = '';
+          }
+        });
+      }
+    });
+  }
+  
+  // Extra: If somebody tries to submit without OTP? Already handled. Also a safety: reset OTP state on page reload? not needed.
+  // But to avoid old OTP remaining on page refresh, we clear storedOTP when page loads
+  window.addEventListener('DOMContentLoaded', () => {
+    storedOTP = null;
+    attachClearMessageOnInput();
+    
+    // optional: clear any leftover message
+    const msgDiv = document.getElementById('formMessage');
+    if (msgDiv) msgDiv.textContent = '';
+    
+    // Prefill demo? no, leave empty for clean UX
+    console.log("Registration page ready — OTP simulation active");
+  });
+</script>
+</body>
+</html>

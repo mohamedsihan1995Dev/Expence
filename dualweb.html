@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Total Finance Report Center</title>
+    <link rel="icon" type="image/x-icon" href="favicon.jpg">
+      <link rel="stylesheet" href="dualweb.css">
+    
+</head>
+<body>
+
+<div class="header">
+    <h1>🌐 Dual Business Report Center</h1>
+    <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+        <!-- Logout button with theme tone (red gradient) -->
+        <button id="logoutBtn" class="btn-logout">🚪 Log Out</button>
+        <button id="viewDashboardBtn" class="btn-primary">📊 View Total Report</button>
+        <div class="toggle-group">
+            <span class="toggle-label">Salary Only</span>
+            <label class="toggle-switch">
+                <input type="checkbox" id="splitToggle">
+                <span class="slider"></span>
+            </label>
+            <span class="toggle-label">Business + Salary</span>
+        </div>
+    </div>
+</div>
+
+<div class="split-container" id="splitContainer">
+    <!-- LEFT PANEL - Salary Tracker + Extra Income -->
+    <div class="panel" id="leftPanel">
+        <div class="panel-title">🏟️ Salary Tracker + Tuition / Small Business</div>
+        <iframe src="salarytracker-Editional-income-2.html" title="Salary & Extra Income"></iframe>
+    </div>
+    <!-- RIGHT PANEL - Business Expense App -->
+    <div class="panel" id="rightPanel">
+        <div class="panel-title">🛒 Business Income & Expenses </div>
+        <iframe src="BusinessesExpence.html" title="Business Expense Tracker"></iframe>
+    </div>
+</div>
+
+<footer>
+    ⚡ Toggle "On" ➜ Two views side-by-side | Toggle "Off" ➜ Single view (Salary Tracker only) | 📍 "View Total Report" opens Combined Dashboard with Telegram sync & real-time totals
+</footer>
+
+<!-- MODAL POPUP (Combined Dashboard Final) -->
+<div id="combinedModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-content">
+            <button class="modal-close-btn" id="closeModalBtn">✕</button>
+            <div class="combined-inner" id="combinedDashboardRoot">
+                <!-- Combined Dashboard content will be injected here dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- LOGOUT FUNCTIONALITY ----------
+        window.logOut = function() {
+            // Redirect to login.html in the same window/tab
+            window.location.href = "index.html";
+        };
+        // Attach event listener to the logout button as backup
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                window.logOut();
+            });
+        }
+
+        // ---------- SPLIT VIEW TOGGLE LOGIC ----------
+        const toggleCheckbox = document.getElementById('splitToggle');
+        const leftPanel = document.getElementById('leftPanel');
+        const rightPanel = document.getElementById('rightPanel');
+
+        function updateSplitView() {
+            if (toggleCheckbox.checked) {
+                // ON: both visible
+                leftPanel.classList.remove('hide-panel');
+                rightPanel.classList.remove('hide-panel');
+                leftPanel.style.flex = '1';
+                rightPanel.style.flex = '1';
+                leftPanel.style.display = '';
+                rightPanel.style.display = '';
+            } else {
+                // OFF: only left panel (salary view)
+                rightPanel.classList.add('hide-panel');
+                leftPanel.classList.remove('hide-panel');
+                leftPanel.style.flex = '1';
+            }
+        }
+        toggleCheckbox.addEventListener('change', updateSplitView);
+        updateSplitView();  // initial state (checkbox unchecked means "Salary Only" → right panel hidden)
+
+        // ---------- MODAL + COMBINED DASHBOARD (FULL FEATURE) ----------
+        const modalOverlay = document.getElementById('combinedModal');
+        const viewReportBtn = document.getElementById('viewDashboardBtn');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const dashboardContainer = document.getElementById('combinedDashboardRoot');
+
+        // Build combined dashboard HTML (fully functional with Telegram, auto-refresh)
+        function buildCombinedDashboardHTML() {
+            return `
+            <style>
+                /* Combined dashboard full style (scoped to modal) */
+                .cd-dashboard {
+                    max-width: 100%;
+                    width: 100%;
+                    margin: 0 auto;
+                    background: rgba(255, 255, 255, 0.96);
+                    border-radius: 40px;
+                    padding: 1.5rem 1.2rem;
+                    transition: transform 0.2s ease;
+                }
+                .cd-dashboard h2 {
+                    text-align: center;
+                    font-size: 1.8rem;
+                    font-weight: 800;
+                    background: linear-gradient(135deg, #1e1e2f, #3a1c71, #d76d77, #ffaf7b);
+                    background-clip: text;
+                    -webkit-background-clip: text;
+                    color: transparent;
+                    margin-bottom: 1.2rem;
+                }
+                .cd-card {
+                    background: #f8fafc;
+                    border-radius: 32px;
+                    padding: 1rem 1.2rem;
+                    margin-bottom: 1.2rem;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+                }
+                .cd-card-title {
+                    font-size: 1.3rem;
+                    font-weight: 700;
+                    margin-bottom: 0.8rem;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    color: #1e293b;
+                    border-left: 5px solid #3b82f6;
+                    padding-left: 1rem;
+                }
+                .stats-grid {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 1rem;
+                    justify-content: space-between;
+                }
+                .stat-item {
+                    background: white;
+                    border-radius: 24px;
+                    padding: 0.6rem 1rem;
+                    flex: 1;
+                    min-width: 110px;
+                    text-align: center;
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+                }
+                .stat-label {
+                    font-size: 0.8rem;
+                    text-transform: uppercase;
+                    font-weight: 600;
+                    color: #475569;
+                }
+                .stat-value {
+                    font-size: 1.6rem;
+                    font-weight: 800;
+                    margin-top: 0.2rem;
+                    color: #0f172a;
+                }
+                .income { color: #10b981; }
+                .expense { color: #ef4444; }
+                .balance { color: #3b82f6; }
+                .final-balance {
+                    background: linear-gradient(145deg, #1e293b, #0f172a);
+                    border-radius: 40px;
+                    padding: 1rem;
+                    text-align: center;
+                    margin-top: 0.5rem;
+                    margin-bottom: 1rem;
+                }
+                .final-balance h3 {
+                    font-size: 1.4rem;
+                    font-weight: 700;
+                    color: #facc15;
+                }
+                .final-balance .big-number {
+                    font-size: 2rem;
+                    font-weight: 800;
+                    color: white;
+                    background: rgba(255,255,255,0.1);
+                    display: inline-block;
+                    padding: 0.2rem 1rem;
+                    border-radius: 60px;
+                }
+                .telegram-panel {
+                    background: #ffffffdd;
+                    border-radius: 28px;
+                    padding: 0.8rem 1.2rem;
+                    margin: 0.8rem 0;
+                    border: 1px solid #3b82f640;
+                }
+                .flex-row {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                }
+                .tg-btn {
+                    background: linear-gradient(95deg, #1e3a8a, #3b82f6);
+                    border: none;
+                    color: white;
+                    font-weight: 700;
+                    padding: 8px 20px;
+                    border-radius: 60px;
+                    cursor: pointer;
+                }
+                .control-group {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    background: #f1f5f9;
+                    padding: 0.3rem 1rem;
+                    border-radius: 80px;
+                }
+                .status-badge {
+                    font-size: 0.7rem;
+                    background: #eef2ff;
+                    border-radius: 24px;
+                    padding: 4px 12px;
+                }
+                .refresh-note {
+                    text-align: center;
+                    font-size: 0.7rem;
+                    color: #5b6e8c;
+                    margin-top: 1rem;
+                }
+                @media (max-width: 550px) {
+                    .stat-value { font-size: 1.3rem; }
+                    .big-number { font-size: 1.5rem; }
+                }
+            </style>
+            <div class="cd-dashboard">
+                <h2>📊 Combined Finance Dashboard</h2>
+                <!-- Salary Tracker Card -->
+                <div class="cd-card">
+                    <div class="cd-card-title">💰 Salary Tracker</div>
+                    <div class="stats-grid">
+                        <div class="stat-item"><div class="stat-label">Salary</div><div class="stat-value">Rs <span id="modalSalary1">0</span></div></div>
+                        <div class="stat-item"><div class="stat-label">Balance</div><div class="stat-value balance">Rs <span id="modalBalance1">0</span></div></div>
+                    </div>
+                </div>
+               
+                <div class="cd-card">
+                    <div class="cd-card-title">📈 Business Expense</div>
+                    <div class="stats-grid">
+                        <div class="stat-item"><div class="stat-label">Income</div><div class="stat-value income">Rs <span id="modalIncome2">0</span></div></div>
+                        <div class="stat-item"><div class="stat-label">Expense</div><div class="stat-value expense">Rs <span id="modalExpense2">0</span></div></div>
+                        <div class="stat-item"><div class="stat-label">Net Total</div><div class="stat-value">Rs <span id="modalTotal2">0</span></div></div>
+                    </div>
+                </div>
+                <!-- Final Combined Balance -->
+                <div class="final-balance">
+                    <h3>🔥 Final Combined Balance</h3>
+                    <div class="big-number">Rs <span id="modalFinal">0</span></div>
+                </div>
+                <!-- Telegram Export Controls -->
+                <div class="telegram-panel">
+                    <div class="flex-row">
+                        <button id="modalExportBtn" class="tg-btn">📤 Export to Telegram (Send Now)</button>
+                        <div class="control-group">
+                            <label><input type="checkbox" id="modalAutoCheckbox"> 📡 Auto-send</label>
+                            <select id="modalDurationSelect">
+                                <option value="10000">10 sec</option>
+                                <option value="30000" selected>30 sec</option>
+                                <option value="60000">1 min</option>
+                                <option value="120000">2 min</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; display: flex; justify-content: space-between;">
+                        <span id="modalTelegramStatus" class="status-badge">⚡ Ready</span>
+                        <span id="modalAutoIndicator" style="font-size:0.7rem;"></span>
+                    </div>
+                </div>
+                <div class="refresh-note">🔄 Live data sync (auto-refresh every 2s) • Telegram Bot Active</div>
+            </div>
+            `;
+        }
+
+        // Initialize combined dashboard scripts (Telegram, data fetching)
+        function initCombinedDashboardScripts() {
+            // Get stats from localStorage (same keys as original apps)
+            function getStats() {
+                // Finwise data
+                let finData = JSON.parse(localStorage.getItem("finance_transactions")) || [];
+                let income2 = 0, expense2 = 0;
+                finData.forEach(t => {
+                    let amt = typeof t.amount === 'number' ? t.amount : parseFloat(t.amount);
+                    if (!isNaN(amt)) {
+                        if (amt > 0) income2 += amt;
+                        else expense2 += Math.abs(amt);
+                    }
+                });
+                let netFinwise = income2 - expense2;
+                // Salary tracker data
+                let salary = parseFloat(localStorage.getItem("salary")) || 0;
+                let expList = JSON.parse(localStorage.getItem("expenses")) || [];
+                let extraInc = 0, extraExp = 0;
+                expList.forEach(e => {
+                    let amt = parseFloat(e.amt);
+                    if (!isNaN(amt)) {
+                        if (amt > 0) extraInc += amt;
+                        else extraExp += Math.abs(amt);
+                    }
+                });
+                let salaryBalance = salary + extraInc - extraExp;
+                let finalTotal = salaryBalance + netFinwise;
+                return { salary, salaryBalance, income2, expense2, netFinwise, finalTotal };
+            }
+
+            function updateModalUI() {
+                const s = getStats();
+                if (document.getElementById("modalSalary1")) document.getElementById("modalSalary1").innerText = s.salary.toFixed(2);
+                if (document.getElementById("modalBalance1")) document.getElementById("modalBalance1").innerText = s.salaryBalance.toFixed(2);
+                if (document.getElementById("modalIncome2")) document.getElementById("modalIncome2").innerText = s.income2.toFixed(2);
+                if (document.getElementById("modalExpense2")) document.getElementById("modalExpense2").innerText = s.expense2.toFixed(2);
+                if (document.getElementById("modalTotal2")) document.getElementById("modalTotal2").innerText = s.netFinwise.toFixed(2);
+                if (document.getElementById("modalFinal")) document.getElementById("modalFinal").innerText = s.finalTotal.toFixed(2);
+            }
+
+            // Telegram credentials
+            const BOT_TOKEN = "8748445842:AAEMEjAepSZRe4wIgLbl0sKgihbrDwTCoXc";
+            const CHAT_ID = "710047303";
+            let autoInterval = null;
+            let isAuto = false;
+
+            function formatMsg(stats) {
+                const date = new Date().toLocaleString('en-IN');
+                return `📊 *COMBINED FINANCE REPORT* 📊\n─────────────────\n💰 *Salary Tracker*\n• Salary: Rs${stats.salary.toFixed(2)}\n• Balance: Rs${stats.salaryBalance.toFixed(2)}\n\n📈 *Business Expense App*\n• Income: Rs ${stats.income2.toFixed(2)}\n• Expense: Rs${stats.expense2.toFixed(2)}\n• Net: Rs ${stats.netFinwise.toFixed(2)}\n\n🔥 *FINAL TOTAL*: Rs${stats.finalTotal.toFixed(2)}\n─────────────────\n🕒 ${date}`;
+            }
+
+            async function sendTelegramMsg(manual = true) {
+                const statusSpan = document.getElementById("modalTelegramStatus");
+                if (!statusSpan) return;
+                const stats = getStats();
+                const text = formatMsg(stats);
+                const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+                statusSpan.innerHTML = "📡 Sending...";
+                try {
+                    const resp = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ chat_id: CHAT_ID, text: text, parse_mode: "Markdown" })
+                    });
+                    const json = await resp.json();
+                    if (json.ok) {
+                        statusSpan.innerHTML = manual ? "✅ Sent to Telegram!" : "✅ Auto-sent";
+                        setTimeout(() => { if(statusSpan) statusSpan.innerHTML = "⚡ Ready"; }, 2500);
+                    } else {
+                        statusSpan.innerHTML = "❌ Failed";
+                    }
+                } catch(e) {
+                    statusSpan.innerHTML = "⚠️ Error";
+                }
+            }
+
+            function stopAuto() {
+                if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+                isAuto = false;
+                const ind = document.getElementById("modalAutoIndicator");
+                if (ind) ind.innerHTML = "⏸ Auto disabled";
+            }
+            function startAuto(intervalMs) {
+                if (autoInterval) clearInterval(autoInterval);
+                autoInterval = setInterval(() => { if (isAuto) sendTelegramMsg(false); }, intervalMs);
+                isAuto = true;
+                const sec = intervalMs/1000;
+                const ind = document.getElementById("modalAutoIndicator");
+                if (ind) ind.innerHTML = `🔁 Auto every ${sec}s`;
+            }
+
+            // Bind events
+            const exportBtn = document.getElementById("modalExportBtn");
+            const autoCheck = document.getElementById("modalAutoCheckbox");
+            const durationSelect = document.getElementById("modalDurationSelect");
+            if (exportBtn) exportBtn.onclick = () => sendTelegramMsg(true);
+            if (autoCheck) {
+                autoCheck.checked = false;
+                autoCheck.onchange = () => {
+                    if (autoCheck.checked) {
+                        let val = parseInt(durationSelect.value, 10);
+                        if (isNaN(val)) val = 30000;
+                        startAuto(val);
+                    } else {
+                        stopAuto();
+                    }
+                };
+            }
+            if (durationSelect) {
+                durationSelect.onchange = () => {
+                    if (autoCheck && autoCheck.checked) {
+                        let newVal = parseInt(durationSelect.value,10);
+                        if (isNaN(newVal)) newVal = 30000;
+                        startAuto(newVal);
+                    }
+                };
+            }
+            updateModalUI();
+            // Refresh UI every 2 seconds
+            setInterval(() => { updateModalUI(); }, 2000);
+            // Listen to storage changes from other tabs/windows
+            window.addEventListener("storage", (e) => {
+                if (e.key === "salary" || e.key === "expenses" || e.key === "finance_transactions") updateModalUI();
+            });
+        }
+
+        // Open modal and inject dashboard
+        function openModal() {
+            if (!dashboardContainer) return;
+            dashboardContainer.innerHTML = buildCombinedDashboardHTML();
+            setTimeout(() => {
+                initCombinedDashboardScripts();
+            }, 20);
+            modalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            modalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        viewReportBtn.addEventListener('click', openModal);
+        closeModalBtn.addEventListener('click', closeModal);
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        console.log("Dashboard ready. Logout button redirects to login.html");
+    })();
+</script>
+</body>
+</html>

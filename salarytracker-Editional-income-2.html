@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Salary Tracker | Smart Progress </title>
+  <link rel="stylesheet" href="salarytracker-Editional-income-2.css">
+
+  <link rel="icon" type="image/x-icon" href="favicon.jpg">
+
+
+  
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1 class="title">💰 Salary Tracker + Aditional Income</h1>
+    <button id="themeToggle">🌙 Dark Mode</button>
+  </div>
+
+  <div class="total-box">
+    <div class="progress-mode-toggle">
+      <span class="mode-badge" id="modeLabel">📊 Mode: Salary Only</span>
+      <button id="toggleProgressMode" class="toggle-mode-btn">🔄 Switch to Total Budget</button>
+    </div>
+    <h3 id="totalDisplay">Balance: —</h3>
+    <div class="progress-container">
+      <div id="progressBar" class="progress-bar">0%</div>
+    </div>
+    <div class="info-text" id="progressInfo">💡 Progress = (Total Expense ÷ Salary) × 100</div>
+  </div>
+
+  <div class="input-section">
+    <input type="number" id="amountSalary" placeholder="Set your monthly salary 💵">
+    <button id="salaryUpdateBtn">💾 Update Salary</button>
+  </div>
+
+  <div class="input-section">
+    <input type="text" id="description" placeholder="Description (e.g., Freelance, Rent)">
+    <input type="number" id="amount" placeholder="Amount (+ income / - expense)">
+    <button id="addEntryBtn">➕ Add Entry</button>
+    <button id="clearBtn">🗑️ Clear All</button>
+  </div>
+
+  <div class="filter-section">
+    <button id="filterAll">All</button>
+    <button id="filterIncome">Income</button>
+    <button id="filterExpense">Expense</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script src="salarytracker-Editional-income-2.js"> </script>
+</body>
+</html>

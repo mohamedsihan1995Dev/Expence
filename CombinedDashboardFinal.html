@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Combined Finance Dashboard — Auto Update</title>
+
+    <link rel="stylesheet" href="CombinedDashboardFinal.css">
+    <link rel="icon" type="image/x-icon" href="favicon.jpg">
+ 
+</head>
+<body>
+<div class="dashboard-container">
+  <h2>📊 Combined Finance Dashboard</h2>
+
+  <!-- Salary Tracker Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>💰 Salary Tracker</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-label">Salary</div>
+        <div class="stat-value">Rs <span id="salary1">0</span></div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Balance</div>
+        <div class="stat-value balance">Rs <span id="balance1">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Business Expense (Finwise) -->
+  <div class="card">
+    <div class="card-title">
+      <span>📈 Business Expense</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-label">Income</div>
+        <div class="stat-value income">Rs <span id="income2">0</span></div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Expense</div>
+        <div class="stat-value expense">Rs <span id="expense2">0</span></div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Net Total</div>
+        <div class="stat-value">Rs <span id="total2">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Combined Balance -->
+  <div class="final-balance">
+    <h3>🔥 Final Combined Balance</h3>
+    <div class="big-number">Rs <span id="final">0</span></div>
+  </div>
+
+  <!-- TELEGRAM CONTROL ZONE: Export button + auto-export + duration dropdown + status -->
+  <div class="telegram-panel">
+    <div class="flex-row">
+      <button id="exportTelegramBtn" class="tg-btn">📤 Export to Telegram (Send Now)</button>
+      
+      <div class="control-group">
+        <label>
+          <input type="checkbox" id="autoExportCheckbox"> 📡 Auto-send to Telegram
+        </label>
+        <select id="durationSelect" class="inline-select" aria-label="Auto-send interval">
+          <option value="30000"selected>30 sec</option>
+          <option value="60000" >1 min</option>
+          <option value="900000">15 min</option>
+          <option value="1800000">30 min</option>
+          <option value="3600000">1 Hour</option>
+          <option value="43200000">12 Hour</option>
+          <option value="86400000">Day</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+      <span id="telegramStatus" class="status-badge">⚡ Ready • click export or enable auto-send</span>
+      <span id="autoIndicator" style="font-size:0.7rem; color:#475569;"></span>
+    </div>
+  </div>
+
+  <div class="refresh-note">
+    <span>🔄 Dashboard refreshes every 2 sec</span>
+    <span>•</span>
+    <span>📨 Telegram bot active</span>
+  </div>
+</div>
+
+<script>
+  // ---------------------- TELEGRAM CREDENTIALS (provided) ----------------------
+  const BOT_TOKEN = "8748445842:AAEMEjAepSZRe4wIgLbl0sKgihbrDwTCoXc";
+  const CHAT_ID = "710047303";
+
+  // ---------------------- GLOBAL VARIABLES (auto-export) ----------------------
+  let autoExportIntervalId = null;
+  let isAutoExportActive = false;     // sync with checkbox
+
+  // Helper: get fresh dashboard metrics from localStorage (same logic as loadDashboard)
+  function getCurrentFinanceStats() {
+    // ----- 1. Finwise (expense app) data -----
+    let finData = JSON.parse(localStorage.getItem("finance_transactions")) || [];
+    let income2 = 0;
+    let expense2 = 0;
+    finData.forEach(t => {
+      let amountVal = typeof t.amount === 'number' ? t.amount : parseFloat(t.amount);
+      if (!isNaN(amountVal)) {
+        if (amountVal > 0) income2 += amountVal;
+        else expense2 += Math.abs(amountVal);
+      }
+    });
+    let netFinwise = income2 - expense2;
+
+    // ----- 2. Salary Tracker data -----
+    let salary = parseFloat(localStorage.getItem("salary")) || 0;
+    let expList = JSON.parse(localStorage.getItem("expenses")) || [];
+    let extraIncome = 0;
+    let extraExpense = 0;
+    expList.forEach(e => {
+      let amt = parseFloat(e.amt);
+      if (!isNaN(amt)) {
+        if (amt > 0) extraIncome += amt;
+        else extraExpense += Math.abs(amt);
+      }
+    });
+    let salaryBalance = salary + extraIncome - extraExpense;
+
+    // final combined
+    let finalCombined = salaryBalance + netFinwise;
+
+    return {
+      salary: salary,
+      salaryBalance: salaryBalance,
+      finwiseIncome: income2,
+      finwiseExpense: expense2,
+      finwiseNet: netFinwise,
+      finalTotal: finalCombined,
+      timestamp: new Date()
+    };
+  }
+
+  // Format message for Telegram (rich text, readable)
+  function formatTelegramMessage(stats) {
+    const dateStr = stats.timestamp.toLocaleString('en-IN', { 
+      hour12: false, 
+      day: '2-digit', 
+      month: 'short', 
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    return `📊 *COMBINED FINANCE REPORT* 📊\n─────────────────\n💰 *Salary Tracker*\n• Base Salary: Rs${stats.salary.toFixed(2)}\n• Tracker Balance: Rs${stats.salaryBalance.toFixed(2)}\n\n📈 *Business Expense*\n• Income: Rs${stats.finwiseIncome.toFixed(2)}\n• Expense: Rs${stats.finwiseExpense.toFixed(2)}\n• Net Total: Rs${stats.finwiseNet.toFixed(2)}\n\n🔥 *FINAL COMBINED BALANCE*: Rs${stats.finalTotal.toFixed(2)}\n─────────────────\n🕒 ${dateStr}\n✅ Dashboard Live Sync`;
+  }
+
+  // Send message to Telegram using provided bot token & chat ID
+  async function sendTelegramMessage(manualTrigger = true) {
+    const statusSpan = document.getElementById("telegramStatus");
+    if (!statusSpan) return;
+    
+    // Get latest stats from storage
+    const currentStats = getCurrentFinanceStats();
+    const textMessage = formatTelegramMessage(currentStats);
+    
+    // Build API url
+    const apiUrl = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+    
+    // Set sending status
+    const originalText = statusSpan.innerHTML;
+    statusSpan.innerHTML = "📡 Sending report to Telegram ...";
+    statusSpan.style.background = "#FEF9C3";
+    
+    try {
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: CHAT_ID,
+          text: textMessage,
+          parse_mode: "Markdown",
+          disable_web_page_preview: true
+        })
+      });
+      
+      const result = await response.json();
+      if (result.ok) {
+        statusSpan.innerHTML = manualTrigger ? "✅ Report sent to Telegram!" : "✅ Auto-report delivered";
+        statusSpan.style.background = "#DCFCE7";
+        setTimeout(() => {
+          if (document.getElementById("telegramStatus")) {
+            document.getElementById("telegramStatus").innerHTML = manualTrigger ? "📨 Ready • Latest data exported" : "🤖 Auto-sync active • last sent";
+            document.getElementById("telegramStatus").style.background = "#EEF2FF";
+          }
+        }, 2800);
+      } else {
+        console.error("Telegram API error:", result);
+        statusSpan.innerHTML = `❌ Failed: ${result.description || "check token/chatId"}`;
+        statusSpan.style.background = "#FEE2E2";
+        setTimeout(() => {
+          if (document.getElementById("telegramStatus"))
+            document.getElementById("telegramStatus").style.background = "#EEF2FF";
+        }, 3500);
+      }
+    } catch (err) {
+      console.error("Telegram send error:", err);
+      statusSpan.innerHTML = `⚠️ Connection error: ${err.message}`;
+      statusSpan.style.background = "#FFE4E2";
+      setTimeout(() => {
+        if (document.getElementById("telegramStatus"))
+          document.getElementById("telegramStatus").style.background = "#EEF2FF";
+      }, 4000);
+    } finally {
+      // Reset auto indicator flash without wiping message if error
+      setTimeout(() => {
+        if (document.getElementById("telegramStatus") && !document.getElementById("telegramStatus").innerHTML.includes("✅") && !document.getElementById("telegramStatus").innerHTML.includes("❌")) {
+          // keep existing fresh state
+        }
+      }, 200);
+    }
+  }
+
+  // ----- AUTO-EXPORT LOGIC (based on checkbox + duration) -----
+  function stopAutoExport() {
+    if (autoExportIntervalId) {
+      clearInterval(autoExportIntervalId);
+      autoExportIntervalId = null;
+    }
+    isAutoExportActive = false;
+    const indicatorSpan = document.getElementById("autoIndicator");
+    if (indicatorSpan) indicatorSpan.innerHTML = "⏸ Auto-send disabled";
+  }
+
+  function startAutoExport(intervalMs) {
+    if (autoExportIntervalId) clearInterval(autoExportIntervalId);
+    // do not send immediately if just started, but schedule first send after intervalMs
+    autoExportIntervalId = setInterval(() => {
+      // Only send if checkbox still active and page not hidden? but always send
+      if (isAutoExportActive) {
+        // auto-send : manualTrigger flag = false for context
+        sendTelegramMessage(false).catch(e => console.warn("Auto send error", e));
+      } else {
+        // safety: clear if somehow inactive
+        if (autoExportIntervalId) {
+          clearInterval(autoExportIntervalId);
+          autoExportIntervalId = null;
+        }
+      }
+    }, intervalMs);
+    isAutoExportActive = true;
+    const intervalSec = (intervalMs / 1000).toFixed(0);
+    const indicatorSpan = document.getElementById("autoIndicator");
+    if (indicatorSpan) indicatorSpan.innerHTML = `🔁 Auto-send every ${intervalSec} sec • enabled`;
+  }
+  
+  // restart auto export with new duration (preserves active state if needed)
+  function restartAutoExportWithCurrentDuration() {
+    const checkbox = document.getElementById("autoExportCheckbox");
+    if (!checkbox) return;
+    const isChecked = checkbox.checked;
+    if (!isChecked) {
+      // if not active, just ensure stopped
+      stopAutoExport();
+      return;
+    }
+    // get duration value in ms
+    const durationSelect = document.getElementById("durationSelect");
+    let intervalMs = parseInt(durationSelect.value, 10);
+    if (isNaN(intervalMs) || intervalMs < 1000) intervalMs = 30000;
+    // stop previous and start fresh
+    if (autoExportIntervalId) {
+      clearInterval(autoExportIntervalId);
+      autoExportIntervalId = null;
+    }
+    startAutoExport(intervalMs);
+  }
+  
+  // toggle handler: checkbox changed
+  function onAutoExportToggle() {
+    const checkbox = document.getElementById("autoExportCheckbox");
+    const isChecked = checkbox.checked;
+    if (isChecked) {
+      const durationSelect = document.getElementById("durationSelect");
+      let intervalMs = parseInt(durationSelect.value, 10);
+      if (isNaN(intervalMs) || intervalMs < 1000) intervalMs = 30000;
+      startAutoExport(intervalMs);
+      // show status tip
+      const statusDiv = document.getElementById("telegramStatus");
+      if (statusDiv) {
+        statusDiv.innerHTML = "🤖 Auto-export ENABLED • first report will send after interval";
+        statusDiv.style.background = "#E0F2FE";
+        setTimeout(() => {
+          if (document.getElementById("telegramStatus") && document.getElementById("telegramStatus").innerHTML.includes("ENABLED")) {
+            document.getElementById("telegramStatus").innerHTML = "⏳ Auto-send running • waiting for next tick";
+            document.getElementById("telegramStatus").style.background = "#EEF2FF";
+          }
+        }, 2000);
+      }
+    } else {
+      stopAutoExport();
+      const statusDiv = document.getElementById("telegramStatus");
+      if (statusDiv) {
+        statusDiv.innerHTML = "⏹️ Auto-export disabled • manual export only";
+        statusDiv.style.background = "#F1F5F9";
+        setTimeout(() => {
+          if (document.getElementById("telegramStatus") && document.getElementById("telegramStatus").innerHTML.includes("disabled")) {
+            document.getElementById("telegramStatus").innerHTML = "⚡ Ready • enable auto-send if needed";
+            document.getElementById("telegramStatus").style.background = "#EEF2FF";
+          }
+        }, 2000);
+      }
+    }
+  }
+  
+  // duration dropdown changed: if auto-export active -> restart with new interval
+  function onDurationChange() {
+    if (isAutoExportActive) {
+      restartAutoExportWithCurrentDuration();
+      const selectElem = document.getElementById("durationSelect");
+      const intervalSec = parseInt(selectElem.value, 10) / 1000;
+      const indicator = document.getElementById("autoIndicator");
+      if (indicator) indicator.innerHTML = `🔄 Interval updated • every ${intervalSec} sec`;
+      setTimeout(() => {
+        if (indicator && indicator.innerHTML.includes("updated")) {
+          if (isAutoExportActive) indicator.innerHTML = `🔁 Auto-send every ${intervalSec} sec • enabled`;
+          else indicator.innerHTML = "⏸ Auto-send disabled";
+        }
+      }, 1800);
+    } else {
+      // just show visual hint
+      const selectElem = document.getElementById("durationSelect");
+      const secs = parseInt(selectElem.value, 10) / 1000;
+      const indicator = document.getElementById("autoIndicator");
+      if (indicator) indicator.innerHTML = `⏱️ Duration set to ${secs}s (enable auto to start)`;
+      setTimeout(() => {
+        if (indicator && indicator.innerHTML.includes("Duration set") && !isAutoExportActive)
+          indicator.innerHTML = "⏸ Auto-send disabled";
+      }, 2000);
+    }
+  }
+  
+  // ------------- LOAD DASHBOARD (existing UI update) -------------
+  function loadDashboard() {
+    // ----------- EXPENSE SITE (Finwise) -----------
+    let finData = JSON.parse(localStorage.getItem("finance_transactions")) || [];
+    let income2 = 0;
+    let expense2 = 0;
+    finData.forEach(t => {
+      let amountVal = typeof t.amount === 'number' ? t.amount : parseFloat(t.amount);
+      if (!isNaN(amountVal)) {
+        if (amountVal > 0) income2 += amountVal;
+        else expense2 += Math.abs(amountVal);
+      }
+    });
+    let total2 = income2 - expense2;
+  
+    // ----------- SALARY TRACKER -----------
+    let salary = parseFloat(localStorage.getItem("salary")) || 0;
+    let expList = JSON.parse(localStorage.getItem("expenses")) || [];
+    let extraIncome = 0;
+    let extraExpense = 0;
+    expList.forEach(e => {
+      let amt = parseFloat(e.amt);
+      if (!isNaN(amt)) {
+        if (amt > 0) extraIncome += amt;
+        else extraExpense += Math.abs(amt);
+      }
+    });
+    let balance1 = salary + extraIncome - extraExpense;
+    let finalBalance = balance1 + total2;
+  
+    // UI updates
+    document.getElementById("salary1").innerText = salary.toFixed(2);
+    document.getElementById("balance1").innerText = balance1.toFixed(2);
+    document.getElementById("income2").innerText = income2.toFixed(2);
+    document.getElementById("expense2").innerText = expense2.toFixed(2);
+    document.getElementById("total2").innerText = total2.toFixed(2);
+    document.getElementById("final").innerText = finalBalance.toFixed(2);
+  }
+  
+  // -------------- INITIALIZE Telegram Controls & event binding -------------
+  function initTelegramFeatures() {
+    const exportBtn = document.getElementById("exportTelegramBtn");
+    const autoCheckbox = document.getElementById("autoExportCheckbox");
+    const durationSelect = document.getElementById("durationSelect");
+    
+    if (exportBtn) {
+      exportBtn.addEventListener("click", () => {
+        sendTelegramMessage(true);
+      });
+    }
+    
+    if (autoCheckbox) {
+      autoCheckbox.addEventListener("change", onAutoExportToggle);
+      // default checkbox state: UNCHECKED (no auto-send initially)
+      autoCheckbox.checked = false;
+      isAutoExportActive = false;
+      stopAutoExport();
+    }
+    
+    if (durationSelect) {
+      durationSelect.addEventListener("change", onDurationChange);
+      // set default value 30 sec selected in html, but sync any visual
+    }
+    
+    // initial display of indicator
+    const indicatorSpan = document.getElementById("autoIndicator");
+    if (indicatorSpan) indicatorSpan.innerHTML = "⏸ Auto-send disabled";
+    const statusSpan = document.getElementById("telegramStatus");
+    if (statusSpan) statusSpan.innerHTML = "✅ Telegram bot ready • click export or enable auto";
+  }
+  
+  // ------------- AUTO REFRESH every 2 secs (as original) -------------
+  setInterval(loadDashboard, 2000);
+  loadDashboard();
+  
+  // Setup telegram controls after DOM ready
+  window.addEventListener("DOMContentLoaded", () => {
+    initTelegramFeatures();
+    // Extra safety: ensure that any existing auto-interval is cleared on page refresh/unload
+    window.addEventListener("beforeunload", () => {
+      if (autoExportIntervalId) clearInterval(autoExportIntervalId);
+    });
+    // double-check that loadDashboard shows correct data immediately
+    loadDashboard();
+    
+    // show status that everything is loaded
+    const statusDiv = document.getElementById("telegramStatus");
+    if (statusDiv) statusDiv.innerHTML = "✅ Dashboard ready • Export to Telegram enabled";
+    setTimeout(() => {
+      if (statusDiv && statusDiv.innerHTML.includes("ready")) {
+        statusDiv.innerHTML = "⚡ Ready • use Export or Auto-send";
+      }
+    }, 1800);
+  });
+  
+  // also call loadDashboard on any storage changes to ensure consistency
+  window.addEventListener("storage", (e) => {
+    if (e.key === "salary" || e.key === "expenses" || e.key === "finance_transactions") {
+      loadDashboard();
+    }
+  });
+</script>
+</body>
+</html>

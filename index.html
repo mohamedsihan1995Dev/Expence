@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | Account Access</title>
+  <link rel="stylesheet" href="index.css">
+  <link rel="icon" type="image/x-icon" href="favicon.jpg">
+  
+</head>
+<body>
+
+<div class="login-box">
+  <h2>🔐 Login</h2>
+
+  <div class="input-group">
+    <input type="email" id="loginemail" placeholder=" " autocomplete="email">
+    <label>Email Address</label>
+  </div>
+
+  <div class="input-group">
+    <input type="password" id="loginpassword" placeholder=" " autocomplete="current-password">
+    <label>Password</label>
+  </div>
+
+  <button onclick="loginfunction()">➡️ Login</button>
+
+  <div class="extra">
+    <a href="registration.html" target="_parent">📝 Don't have an account?</a>
+    <a href="resetpassword.html" target="_parent" id="forgetPasswordLink">❓ Forget Password?</a>
+  </div>
+  <div id="loginMessage"></div>
+  <hr />
+  <p style="font-size: 11px; text-align: center; margin-top: 8px; color: #5e6879;">✨ Use same email & password you registered with</p>
+</div>
+
+<script>
+  // Helper to show messages
+  function showMessage(msg, isError = true) {
+    const msgDiv = document.getElementById('loginMessage');
+    if (!msgDiv) return;
+    msgDiv.textContent = msg;
+    if (isError) {
+      msgDiv.classList.remove('success-msg');
+      msgDiv.style.background = "#fef2f2";
+      msgDiv.style.color = "#b91c1c";
+    } else {
+      msgDiv.classList.add('success-msg');
+      msgDiv.style.background = "#e6f7ec";
+      msgDiv.style.color = "#166534";
+    }
+    // Auto clear after 4 seconds
+    setTimeout(() => {
+      if (document.getElementById('loginMessage')?.textContent === msg) {
+        document.getElementById('loginMessage').textContent = '';
+        msgDiv.classList.remove('success-msg');
+      }
+    }, 4000);
+  }
+
+  // Clear previous message on input
+  function attachClearMessage() {
+    const emailField = document.getElementById('loginemail');
+    const pwdField = document.getElementById('loginpassword');
+    const clearMsg = () => {
+      const msgDiv = document.getElementById('loginMessage');
+      if (msgDiv && msgDiv.textContent && !msgDiv.textContent.includes("Welcome")) {
+        msgDiv.textContent = '';
+      }
+    };
+    if (emailField) emailField.addEventListener('input', clearMsg);
+    if (pwdField) pwdField.addEventListener('input', clearMsg);
+  }
+
+  // Main login function (called from button)
+  window.loginfunction = function() {
+    const emailInput = document.getElementById('loginemail');
+    const passwordInput = document.getElementById('loginpassword');
+    
+    const email = emailInput.value.trim();
+    const password = passwordInput.value.trim();
+    
+    // Basic field validation
+    if (!email) {
+      showMessage("📧 Please enter your email address.");
+      emailInput.focus();
+      return;
+    }
+    if (!password) {
+      showMessage("🔒 Please enter your password.");
+      passwordInput.focus();
+      return;
+    }
+    
+    // Retrieve users array from localStorage (key = "registerUsers" from registration)
+    let users = JSON.parse(localStorage.getItem("registerUsers")) || [];
+    
+    if (users.length === 0) {
+      showMessage("⚠️ No registered users found. Please create an account first.");
+      return;
+    }
+    
+    // Find user by email (case-insensitive match)
+    const foundUser = users.find(user => user.email.toLowerCase() === email.toLowerCase());
+    
+    if (!foundUser) {
+      showMessage("❌ Email not found. Please check your email or register.");
+      emailInput.focus();
+      return;
+    }
+    
+    // Compare password (plain text as stored in registration)
+    if (foundUser.password !== password) {
+      showMessage("🔐 Incorrect password. Please try again.");
+      passwordInput.focus();
+      passwordInput.value = "";   // clear password field for security (optional but friendly)
+      return;
+    }
+    
+    // Login success!
+    showMessage(`✅ Welcome back, ${foundUser.email}! Redirecting...`, false);
+    
+    // Optional: store current logged-in user session (e.g., localStorage)
+    localStorage.setItem("loggedInUser", JSON.stringify({ email: foundUser.email, loggedInAt: new Date().toISOString() }));
+    
+    // You can redirect to a dashboard or home page after 1.5 seconds
+    setTimeout(() => {
+      // Example: redirect to a dashboard (change to your desired page)
+      window.location.href = "dualweb.html";   // or "index.html" or any internal page
+      // If you don't have a dashboard, just show alert and stay:
+      // alert("Login successful! (Redirect disabled - create Dashboard.html)");
+    }, 1500);
+  };
+  
+  // Forget password link redirect: ensure it navigates to ForgetPassword.html
+  // The link already has href="ForgetPassword.html", but we also add a robust fallback
+  document.addEventListener('DOMContentLoaded', () => {
+    attachClearMessage();
+    
+    // Optional: enhance forget password link with a confirmation or extra logic
+    const forgetLink = document.getElementById('forgetPasswordLink');
+    if (forgetLink) {
+      forgetLink.addEventListener('click', (e) => {
+        // You can add any pre-redirect logic here (like check if email exists etc.)
+        // But requirement is just redirect, so we let the href work.
+        console.log("Redirecting to Forget Password page...");
+      });
+    }
+    
+    // If there is any logged-in session, you may auto-redirect, but not needed now.
+  });
+</script>
+</body>
+</html>
